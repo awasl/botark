@@ -1,0 +1,56 @@
+name: Build BotArk iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/build-botark-ios-v0.19.0]
+    paths: [.github/workflows/build-botark-ios.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Check out BotArk v0.19.0
+        uses: actions/checkout@v6
+        with:
+          repository: qybaihe/botark
+          ref: 92cdb5553d6f3ce6d498a957174e350d39f91429
+          persist-credentials: false
+
+      - name: Build and package the unsigned iOS app
+        shell: bash
+        run: |
+          build_dir="$RUNNER_TEMP/botark-build"
+          xcodebuild -version
+          xcodebuild build \
+            -project ios/BotArk/BotArk.xcodeproj \
+            -target BotArk \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            CONFIGURATION_BUILD_DIR="$build_dir" \
+            SWIFT_VERSION=5 \
+            CODE_SIGNING_ALLOWED=NO
+
+          app="$build_dir/BotArk.app"
+          test -f "$app/Info.plist"
+          xcrun lipo -verify_arch arm64 "$app/BotArk"
+
+          staging="$(mktemp -d "$RUNNER_TEMP/botark-ipa.XXXXXX")"
+          mkdir "$staging/Payload"
+          ditto "$app" "$staging/Payload/BotArk.app"
+
+          ipa="$RUNNER_TEMP/BotArk-0.19.0-unsigned.ipa"
+          ditto -c -k --norsrc --keepParent "$staging/Payload" "$ipa"
+          unzip -tq "$ipa"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v6
+        with:
+          name: BotArk-0.19.0-unsigned
+          path: ${{ runner.temp }}/BotArk-0.19.0-unsigned.ipa
+          if-no-files-found: error
