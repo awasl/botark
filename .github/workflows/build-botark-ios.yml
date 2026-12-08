@@ -38,7 +38,7 @@ jobs:
 
           app="$build_dir/BotArk.app"
           test -f "$app/Info.plist"
-          xcrun lipo -verify_arch arm64 "$app/BotArk"
+          test "$(xcrun lipo -archs "$app/BotArk")" = arm64
 
           staging="$(mktemp -d "$RUNNER_TEMP/botark-ipa.XXXXXX")"
           mkdir "$staging/Payload"
